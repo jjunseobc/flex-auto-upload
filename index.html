@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flex 자동 업로드</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2129; --sub:#6b7280; --line:#e5e7eb; --acc:#0f8a8a; --acc2:#e6f4f4; --warn:#b45309; --warnbg:#fff7e6; --bad:#c2410c; --ok:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 "Pretendard","Malgun Gothic",sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:24px 16px 80px; }
+  h1 { font-size:20px; margin:0 0 4px; } .lead { color:var(--sub); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 12px; display:flex; gap:8px; align-items:center; }
+  .step { background:var(--acc); color:#fff; border-radius:50%; width:22px; height:22px; display:inline-grid; place-items:center; font-size:12px; }
+  label.row { display:grid; grid-template-columns:150px 1fr; gap:10px; align-items:center; margin:6px 0; }
+  label.row span { color:var(--sub); }
+  input, select { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
+  #drop { border:2px dashed #c9d2dc; border-radius:10px; padding:22px; text-align:center; color:var(--sub); cursor:pointer; margin-top:8px; }
+  #drop.on { border-color:var(--acc); background:var(--acc2); }
+  ul.files { list-style:none; padding:0; margin:10px 0 0; } ul.files li { display:flex; gap:8px; align-items:center; padding:4px 0; border-bottom:1px solid var(--line); }
+  ul.files li .x { margin-left:auto; cursor:pointer; color:var(--sub); border:0; background:none; }
+  button { font:inherit; font-weight:600; border-radius:8px; padding:9px 16px; cursor:pointer; }
+  button.main { background:var(--acc); color:#fff; border:0; }
+  button.main:disabled, button.ghost:disabled { opacity:.45; cursor:default; }
+  button.ghost { background:#fff; color:var(--acc); border:1px solid var(--acc); }
+  button.small { padding:5px 10px; font-size:13px; }
+  button.danger { background:var(--bad); }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; background:#9ca3af; } .dot.on { background:var(--ok); }
+  .notes { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px 12px; white-space:pre-wrap; margin-bottom:10px; }
+  pre.log { background:#111827; color:#e5e7eb; border-radius:8px; padding:12px; white-space:pre-wrap; font:12px/1.5 Consolas,monospace; max-height:320px; overflow:auto; }
+  .status { margin:10px 0; font-weight:600; } .status.ok { color:var(--ok); } .status.bad { color:var(--bad); } .status.warn { color:var(--warn); }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  .hidden { display:none !important; }
+  details summary { cursor:pointer; color:var(--sub); margin-top:10px; }
+  .tlist { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:4px 12px; margin-top:8px; }
+  .tlist label { display:flex; gap:6px; align-items:center; } .tlist input { width:auto; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:s 1s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  @media (max-width:600px){ label.row { grid-template-columns:1fr; gap:2px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>flex 결재 자동 업로드</h1>
+  <p class="lead">증빙 파일을 고르면 Claude가 읽고 결재 양식을 채워요. 제출은 직접 확인한 뒤에만 돼요.</p>
+
+  <section class="card">
+    <div class="bar">
+      <span class="dot" id="cdot"></span><span id="ctext">크롬 확인 중</span>
+      <button class="ghost small" id="openChrome">flex 크롬 열기</button>
+      <button class="ghost small" id="sync">flex 양식 불러오기</button>
+      <span id="syncstat" class="status" style="margin:0"></span>
+    </div>
+    <details id="tdetail"><summary>사용할 양식 고르기 (<span id="tcount">0</span>개 사용 중)</summary><div class="tlist" id="tlist"></div></details>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">1</span>파일 선택</h2>
+    <label class="row" id="brandrow"><span>브랜드</span><select id="brand"></select></label>
+    <div id="drop">세금계산서 · 견적서 · 사업자등록증 · 통장사본을 끌어다 놓거나 클릭해서 선택<br><small>캡처 이미지는 Ctrl+V로 붙여넣어도 돼요</small></div>
+    <input type="file" id="pick" multiple class="hidden">
+    <ul class="files" id="flist"></ul>
+    <div class="btns"><button class="main" id="go" disabled>Claude로 분석</button><span id="gostat" class="status"></span></div>
+  </section>
+
+  <section class="card hidden" id="s2">
+    <h2><span class="step">2</span>입력값 확인 · 수정</h2>
+    <div class="notes hidden" id="notes"></div>
+    <label class="row"><span>양식</span><select id="tpl"></select></label>
+    <div id="fields"></div>
+    <h2 style="margin-top:16px">첨부파일 (올라갈 이름)</h2>
+    <div id="att"></div>
+  </section>
+
+  <section class="card hidden" id="s3">
+    <h2><span class="step">3</span>flex 업로드</h2>
+    <div class="btns">
+      <button class="ghost" id="fill">flex에 채워보기 (제출 안 함)</button>
+      <button class="main danger" id="submit" disabled>확인했어요 · 제출</button>
+      <label id="forcewrap" class="hidden" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="force" style="width:auto">중복이어도 진행</label>
+    </div>
+    <div class="status" id="upstat"></div>
+    <pre class="log hidden" id="log"></pre>
+  </section>
+</main>
+<script>
+let S = { templates:{}, enabled:[], brands:[] }, files = [], job = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const post = async (url, body) => (await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Flex-Tool':'1' }, body: JSON.stringify(body || {}) })).json();
+const spin = (btn, text) => { btn.dataset.label = btn.textContent; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${text}`; };
+const unspin = btn => { btn.disabled = false; btn.textContent = btn.dataset.label; };
+
+function applyState(st) {
+  S = st;
+  $('cdot').classList.toggle('on', st.chrome);
+  $('ctext').textContent = st.chrome ? 'flex 크롬 연결됨' : 'flex 크롬 꺼짐';
+  const keys = Object.keys(st.templates);
+  $('tlist').innerHTML = keys.length ? keys.map(k => `<label><input type="checkbox" value="${k}" ${st.enabled.includes(k) ? 'checked' : ''}>${esc(st.templates[k].title)}</label>`).join('') : '<span style="color:var(--sub)">아직 불러온 양식이 없어요. [flex 양식 불러오기]를 눌러주세요.</span>';
+  $('tcount').textContent = st.enabled.length;
+  $('tlist').querySelectorAll('input').forEach(c => c.onchange = async () => {
+    applyState(await post('/api/settings', { enabled: [...$('tlist').querySelectorAll('input:checked')].map(x => x.value) }));
+  });
+  if (!keys.length) $('tdetail').open = true;
+  $('brandrow').classList.toggle('hidden', !st.brands.length);
+  const cur = $('brand').value || st.lastBrand;
+  $('brand').innerHTML = '<option value="">선택 안 함</option>' + st.brands.map(b => `<option>${esc(b)}</option>`).join('');
+  if (st.brands.includes(cur)) $('brand').value = cur;
+  $('tpl').innerHTML = st.enabled.map(k => `<option value="${k}">${esc(st.templates[k].title)}</option>`).join('');
+  if (job) $('tpl').value = job.templateKey;
+}
+async function refresh() { applyState(await (await fetch('/api/state')).json()); }
+$('brand').onchange = () => post('/api/settings', { lastBrand: $('brand').value });
+$('openChrome').onclick = async () => { spin($('openChrome'), '여는 중'); await post('/api/open-chrome'); unspin($('openChrome')); refresh(); };
+$('sync').onclick = async () => {
+  spin($('sync'), '불러오는 중'); $('syncstat').textContent = '';
+  const r = await post('/api/sync'); unspin($('sync'));
+  if (r.code === 3) { $('syncstat').textContent = '열린 크롬 창에서 flex에 로그인한 뒤 다시 눌러주세요'; $('syncstat').className = 'status bad'; }
+  else if (!r.ok) { $('syncstat').textContent = '실패: ' + (r.error || r.log || '').slice(0, 200); $('syncstat').className = 'status bad'; }
+  else { $('syncstat').textContent = `양식 ${Object.keys(r.templates).length}개 불러옴`; $('syncstat').className = 'status ok'; }
+  if (r.templates) applyState(r);
+};
+
+// ── 파일 선택
+function addFiles(list) { for (const f of list) if (!files.some(x => x.name === f.name && x.size === f.size)) files.push(f); renderFiles(); }
+function renderFiles() {
+  $('flist').innerHTML = files.map((f, i) => `<li>📄 ${esc(f.name)} <small style="color:var(--sub)">${(f.size/1024).toFixed(0)}KB</small><button class="x" data-i="${i}">✕</button></li>`).join('');
+  $('flist').querySelectorAll('.x').forEach(b => b.onclick = () => { files.splice(+b.dataset.i, 1); renderFiles(); });
+  $('go').disabled = !files.length;
+}
+$('drop').onclick = () => $('pick').click();
+$('pick').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+['dragover','dragenter'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('on'); }));
+['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('on'); }));
+$('drop').addEventListener('drop', e => addFiles(e.dataTransfer.files));
+document.addEventListener('paste', e => {
+  const imgs = [...e.clipboardData.items].filter(i => i.type.startsWith('image/')).map((i, n) => {
+    const f = i.getAsFile(); return new File([f], `붙여넣기_${Date.now()}_${n}.${f.type.split('/')[1] || 'png'}`, { type: f.type });
+  });
+  if (imgs.length) addFiles(imgs);
+});
+const toB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+
+// ── 1. 분석
+$('go').onclick = async () => {
+  if (!S.enabled.length) { $('gostat').textContent = '먼저 [flex 양식 불러오기]를 해주세요'; $('gostat').className = 'status bad'; return; }
+  spin($('go'), 'Claude가 읽는 중…'); $('gostat').textContent = '';
+  try {
+    const r = await post('/api/extract', { brand: $('brand').value, files: await Promise.all(files.map(async f => ({ name: f.name, base64: await toB64(f) }))) });
+    if (!r.ok) throw new Error(r.error);
+    job = r.job; showJob();
+    $('gostat').textContent = '분석 완료 — 아래 값을 확인해 주세요'; $('gostat').className = 'status ok';
+  } catch (e) { $('gostat').textContent = '분석 실패: ' + e.message; $('gostat').className = 'status bad'; }
+  unspin($('go'));
+};
+
+// ── 2. 입력값
+function showJob() {
+  $('s2').classList.remove('hidden'); $('s3').classList.remove('hidden');
+  $('tpl').value = job.templateKey;
+  $('notes').textContent = job.notes ? '⚠️ Claude 확인 메모\n' + job.notes : '';
+  $('notes').classList.toggle('hidden', !job.notes);
+  renderFields(); renderAtt(); resetUpload();
+}
+$('tpl').onchange = () => { collect(); job.templateKey = $('tpl').value; renderFields(); resetUpload(); };
+function renderFields() {
+  const t = S.templates[job.templateKey], f = job.fields;
+  $('fields').innerHTML = t.fields.map(fd => {
+    const v = f[fd.name] ?? '', req = fd.required ? ' *' : '', n = esc(fd.name);
+    let ctl;
+    if (fd.type === 'SELECT') {
+      ctl = `<select data-f="${n}"><option value="">선택</option>${fd.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      if (v && !fd.options.includes(v)) ctl += `<small style="color:var(--bad)">"${esc(v)}" 는 선택지에 없어요</small>`;
+    } else if (fd.type === 'DATE') ctl = `<input type="date" data-f="${n}" value="${esc(v)}">`;
+    else if (fd.type === 'AMOUNT') ctl = `<input inputmode="numeric" data-f="${n}" data-t="AMOUNT" value="${esc(v)}"><small data-won="${n}" style="color:var(--sub)"></small>`;
+    else ctl = `<input data-f="${n}" value="${esc(v)}" ${fd.type === 'MULTISELECT' ? `placeholder="${esc(fd.options.join(', '))} 중 쉼표로"` : ''}>`;
+    return `<label class="row"><span>${n}${req}</span><div>${ctl}</div></label>`;
+  }).join('');
+  $('fields').querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => { collect(); resetUpload(); showWon(); }));
+  showWon();
+}
+function showWon() { document.querySelectorAll('[data-won]').forEach(s => { const n = (job.fields[s.dataset.won] || '').replace(/\D/g, ''); s.textContent = n ? Number(n).toLocaleString() + ' 원' : ''; }); }
+function renderAtt() {
+  $('att').innerHTML = job.files.map((f, i) => `<label class="row"><span title="${esc(f.path)}">${esc(f.path.split(/[\\/]/).pop())}</span><input data-a="${i}" value="${esc(f.name)}"></label>`).join('');
+  $('att').querySelectorAll('[data-a]').forEach(el => el.addEventListener('input', () => { job.files[+el.dataset.a].name = el.value; resetUpload(); }));
+}
+function collect() {
+  const out = {};
+  $('fields').querySelectorAll('[data-f]').forEach(el => {
+    let v = el.value.trim();
+    if (el.dataset.t === 'AMOUNT' || /계좌번호/.test(el.dataset.f)) v = v.replace(/\D/g, '');
+    if (v) out[el.dataset.f] = v;
+  });
+  job.fields = out;
+}
+
+// ── 3. 업로드
+function resetUpload() { $('submit').disabled = true; $('upstat').textContent = ''; }
+async function upload(kind) {
+  collect();
+  const btn = $(kind === 'submit' ? 'submit' : 'fill');
+  spin(btn, kind === 'submit' ? '제출 중…' : 'flex에 채우는 중…'); $('fill').disabled = $('submit').disabled = true;
+  $('upstat').textContent = ''; $('log').classList.add('hidden');
+  let r;
+  try { r = await post('/api/' + kind, { job, force: $('force').checked }); } catch (e) { r = { ok: false, code: -1, log: String(e) }; }
+  unspin(btn); $('fill').disabled = false; $('submit').disabled = true;
+  $('log').textContent = r.log || r.error || ''; $('log').classList.remove('hidden');
+  const st = $('upstat');
+  if (r.code === 4) { st.textContent = '⚠️ 같은 업체·금액 문서가 이미 있어요. 중복이 아니면 "중복이어도 진행"을 체크하세요.'; st.className = 'status warn'; $('forcewrap').classList.remove('hidden'); }
+  else if (r.code === 3) { st.textContent = 'flex 로그인이 풀렸어요. 열린 크롬 창에서 로그인한 뒤 다시 눌러주세요.'; st.className = 'status bad'; }
+  else if (!r.ok) { st.textContent = '실패 — 아래 로그를 확인하세요.'; st.className = 'status bad'; }
+  else if (kind === 'fill') { st.textContent = '✅ flex 크롬 창에 채워졌어요(제출 전). 확인했으면 [제출]을 누르세요.'; st.className = 'status ok'; $('submit').disabled = false; }
+  else { st.textContent = '🎉 제출 완료'; st.className = 'status ok'; }
+}
+$('fill').onclick = () => upload('fill');
+$('submit').onclick = () => {
+  const t = S.templates[job.templateKey], f = job.fields;
+  const amtField = t.fields.find(x => x.type === 'AMOUNT'), amt = amtField ? Number(f[amtField.name] || 0).toLocaleString() + '원' : '';
+  if (confirm(`flex에 제출할까요? 결재자에게 알림이 갑니다.\n\n${t.title}\n${amt}\n첨부 ${job.files.length}개`)) upload('submit');
+};
+refresh(); setInterval(() => fetch('/api/state').then(r => r.json()).then(st => { $('cdot').classList.toggle('on', st.chrome); $('ctext').textContent = st.chrome ? 'flex 크롬 연결됨' : 'flex 크롬 꺼짐'; }), 15000);
+</script>
+</body>
+</html>

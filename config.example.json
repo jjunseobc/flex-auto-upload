@@ -1,0 +1,8 @@
+{
+  "cdp_port": 9222,
+  "chrome_profile": "~/flex-auto-upload-chrome",
+  "chrome_path": "",
+  "server_port": 8812,
+  "claude_model": "sonnet",
+  "enabled_templates": []
+}

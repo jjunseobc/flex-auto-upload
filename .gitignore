@@ -1,0 +1,7 @@
+# 각자 PC의 회사 정보·설정·작업 기록 (절대 올리지 않음)
+config.json
+templates.json
+rules.md
+jobs/
+__pycache__/
+*.log
