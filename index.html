@@ -46,6 +46,18 @@
   <h1>flex 결재 자동 업로드</h1>
   <p class="lead">증빙 파일을 고르면 Claude가 읽고 결재 양식을 채워요. 제출은 직접 확인한 뒤에만 돼요.</p>
 
+  <section class="card hidden" id="agent">
+    <h2>🔌 이 PC의 실행기가 꺼져 있어요</h2>
+    <p style="margin:0 0 8px">flex 작성과 Claude 분석은 보안을 위해 <b>각자 PC</b>에서 돌아가요. 화면만 여기서 열려요.</p>
+    <ol style="margin:0 0 10px; padding-left:20px">
+      <li>처음이면: <a href="https://github.com/jjunseobc/flex-auto-upload" target="_blank" rel="noopener">저장소</a>에서 <b>Code → Download ZIP</b> 후 압축 해제, Python·크롬·Claude Code 설치</li>
+      <li>폴더의 <b>run.cmd</b> 더블클릭 (작은 실행기 창이 뜨고 이 페이지가 다시 열려요)</li>
+      <li>크롬이 "로컬 네트워크 접근" 허용을 물으면 <b>허용</b></li>
+    </ol>
+    <button class="ghost small" onclick="refresh()">다시 연결</button>
+  </section>
+
+  <div id="app" class="hidden">
   <section class="card">
     <div class="bar">
       <span class="dot" id="cdot"></span><span id="ctext">크롬 확인 중</span>
@@ -84,12 +96,17 @@
     <div class="status" id="upstat"></div>
     <pre class="log hidden" id="log"></pre>
   </section>
+  </div>
 </main>
 <script>
 let S = { templates:{}, enabled:[], brands:[] }, files = [], job = null;
+// 화면이 GitHub Pages 에서 열려도 실제 작업은 이 PC 의 실행기(127.0.0.1)가 한다
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+const PORT = new URLSearchParams(location.search).get('port') || '8812';
+const API = LOCAL ? '' : `http://127.0.0.1:${PORT}`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const post = async (url, body) => (await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Flex-Tool':'1' }, body: JSON.stringify(body || {}) })).json();
+const post = async (url, body) => (await fetch(API + url, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Flex-Tool':'1' }, body: JSON.stringify(body || {}) })).json();
 const spin = (btn, text) => { btn.dataset.label = btn.textContent; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${text}`; };
 const unspin = btn => { btn.disabled = false; btn.textContent = btn.dataset.label; };
 
@@ -111,7 +128,10 @@ function applyState(st) {
   $('tpl').innerHTML = st.enabled.map(k => `<option value="${k}">${esc(st.templates[k].title)}</option>`).join('');
   if (job) $('tpl').value = job.templateKey;
 }
-async function refresh() { applyState(await (await fetch('/api/state')).json()); }
+async function refresh() {
+  try { applyState(await (await fetch(API + '/api/state')).json()); $('agent').classList.add('hidden'); $('app').classList.remove('hidden'); }
+  catch (e) { $('agent').classList.remove('hidden'); $('app').classList.add('hidden'); }
+}
 $('brand').onchange = () => post('/api/settings', { lastBrand: $('brand').value });
 $('openChrome').onclick = async () => { spin($('openChrome'), '여는 중'); await post('/api/open-chrome'); unspin($('openChrome')); refresh(); };
 $('sync').onclick = async () => {
@@ -220,7 +240,7 @@ $('submit').onclick = () => {
   const amtField = t.fields.find(x => x.type === 'AMOUNT'), amt = amtField ? Number(f[amtField.name] || 0).toLocaleString() + '원' : '';
   if (confirm(`flex에 제출할까요? 결재자에게 알림이 갑니다.\n\n${t.title}\n${amt}\n첨부 ${job.files.length}개`)) upload('submit');
 };
-refresh(); setInterval(() => fetch('/api/state').then(r => r.json()).then(st => { $('cdot').classList.toggle('on', st.chrome); $('ctext').textContent = st.chrome ? 'flex 크롬 연결됨' : 'flex 크롬 꺼짐'; }), 15000);
+refresh(); setInterval(() => fetch(API + '/api/state').then(r => r.json()).then(st => { $('cdot').classList.toggle('on', st.chrome); $('ctext').textContent = st.chrome ? 'flex 크롬 연결됨' : 'flex 크롬 꺼짐'; }).catch(() => refresh()), 15000);
 </script>
 </body>
 </html>

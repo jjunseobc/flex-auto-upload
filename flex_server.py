@@ -3,8 +3,9 @@
 
 보안:
 - 127.0.0.1 에만 바인딩
-- Host / Origin 헤더가 localhost 가 아니면 거부(DNS 리바인딩·다른 사이트의 요청 차단)
-- POST 는 커스텀 헤더 X-Flex-Tool 필수(다른 웹페이지가 몰래 보내는 요청 차단)
+- Host 헤더가 localhost 가 아니면 거부(DNS 리바인딩 차단)
+- Origin 은 localhost 화면과 config.allowed_origins(GitHub Pages 화면)만 허용 → 다른 사이트의 요청 차단
+- POST 는 커스텀 헤더 X-Flex-Tool 필수(사전 확인(preflight)을 강제해 몰래 보내는 요청 차단)
 """
 import base64, json, os, re, subprocess, sys, threading, time
 from datetime import datetime
@@ -15,6 +16,7 @@ import flexlib, flex_extract
 CFG = flexlib.load_config()
 PORT = int(CFG["server_port"])
 ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+ALLOWED_ORIGINS = {f"http://{h}" for h in ALLOWED_HOSTS} | {o.rstrip("/") for o in CFG.get("allowed_origins", [])}
 LOCK = threading.Lock()   # flex 크롬은 한 번에 한 작업만
 
 
@@ -42,11 +44,28 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def end_headers(self):
+        origin = self.headers.get("Origin")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Flex-Tool")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        if self.headers.get("Host") not in ALLOWED_HOSTS or self.headers.get("Origin") not in ALLOWED_ORIGINS:
+            return self.send_error(403)
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def guard(self, post):
         if self.headers.get("Host") not in ALLOWED_HOSTS:
             return False
         origin = self.headers.get("Origin")
-        if origin and origin not in {f"http://{h}" for h in ALLOWED_HOSTS}:
+        if origin and origin not in ALLOWED_ORIGINS:
             return False
         if post and self.headers.get("X-Flex-Tool") != "1":
             return False

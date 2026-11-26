@@ -20,6 +20,9 @@ DEFAULTS = {
     "server_port": 8812,
     "claude_model": "sonnet",
     "enabled_templates": [],     # 비어 있으면 '비용' 태그 양식 전체
+    # 이 출처의 웹 화면(GitHub Pages)만 PC 실행기를 호출할 수 있다. 포크했다면 자기 주소로 바꾼다.
+    "allowed_origins": ["https://jjunseobc.github.io"],
+    "ui_url": "https://jjunseobc.github.io/flex-auto-upload/",
 }
 
 

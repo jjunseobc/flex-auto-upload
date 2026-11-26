@@ -4,5 +4,9 @@
   "chrome_path": "",
   "server_port": 8812,
   "claude_model": "sonnet",
-  "enabled_templates": []
+  "enabled_templates": [],
+  "allowed_origins": [
+    "https://jjunseobc.github.io"
+  ],
+  "ui_url": "https://jjunseobc.github.io/flex-auto-upload/"
 }
