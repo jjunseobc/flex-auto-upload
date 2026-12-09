@@ -77,7 +77,8 @@ def extract(brand, paths, templates=None):
     for d in dirs:
         cmd += ["--add-dir", d]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=600,
-                       cwd=dirs[0], env=dict(os.environ, PYTHONUTF8="1"))
+                       cwd=dirs[0], env=dict(os.environ, PYTHONUTF8="1"),
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0:
         raise RuntimeError("claude 실행 실패: " + (r.stderr or r.stdout)[-800:])
     out = json.loads(r.stdout)

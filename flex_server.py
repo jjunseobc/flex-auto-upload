@@ -27,7 +27,8 @@ def safe_name(n):
 def run_py(args):
     with LOCK:
         r = subprocess.run([sys.executable, *args], capture_output=True, text=True, encoding="utf-8",
-                           timeout=600, cwd=str(flexlib.HERE), env=dict(os.environ, PYTHONUTF8="1"))
+                           timeout=600, cwd=str(flexlib.HERE), env=dict(os.environ, PYTHONUTF8="1"),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
@@ -147,7 +148,17 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
     flexlib.JOBS.mkdir(exist_ok=True)
-    print(f"flex 자동 업로드 → http://localhost:{PORT}/  (이 창을 닫으면 종료)")
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    if sys.stdout is None:   # pythonw(창 없는 실행)면 로그를 파일로
+        log = open(flexlib.HERE / "server.log", "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = log
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        ThreadingHTTPServer.allow_reuse_address = False   # 윈도우에서 같은 포트 이중 실행 방지
+        httpd = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    except OSError:
+        print(f"이미 실행 중입니다(포트 {PORT}).")
+        sys.exit(0)
+    print(f"[{datetime.now():%Y-%m-%d %H:%M}] flex 자동 업로드 실행기 → http://localhost:{PORT}/")
+    httpd.serve_forever()

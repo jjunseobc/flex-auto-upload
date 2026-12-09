@@ -48,13 +48,18 @@
 
   <section class="card hidden" id="agent">
     <h2>🔌 이 PC의 실행기가 꺼져 있어요</h2>
-    <p style="margin:0 0 8px">flex 작성과 Claude 분석은 보안을 위해 <b>각자 PC</b>에서 돌아가요. 화면만 여기서 열려요.</p>
-    <ol style="margin:0 0 10px; padding-left:20px">
-      <li>처음이면: <a href="https://github.com/jjunseobc/flex-auto-upload" target="_blank" rel="noopener">저장소</a>에서 <b>Code → Download ZIP</b> 후 압축 해제, Python·크롬·Claude Code 설치</li>
-      <li>폴더의 <b>run.cmd</b> 더블클릭 (작은 실행기 창이 뜨고 이 페이지가 다시 열려요)</li>
-      <li>크롬이 "로컬 네트워크 접근" 허용을 물으면 <b>허용</b></li>
-    </ol>
-    <button class="ghost small" onclick="refresh()">다시 연결</button>
+    <p style="margin:0 0 10px">flex 작성과 Claude 분석은 보안을 위해 <b>각자 PC</b>에서 돌아가요. 화면만 여기서 열려요.</p>
+    <div class="btns" style="margin:0 0 12px">
+      <button class="main" id="wake">실행기 켜기</button>
+      <button class="ghost small" onclick="refresh()">다시 연결</button>
+      <span class="status" id="wakestat" style="margin:0"></span>
+    </div>
+    <details><summary>처음 쓰는 PC라면 (설치 1회)</summary>
+    <ol style="margin:8px 0 0; padding-left:20px">
+      <li><a href="https://github.com/jjunseobc/flex-auto-upload" target="_blank" rel="noopener">저장소</a>에서 <b>Code → Download ZIP</b> 후 압축 해제. Python·크롬·Claude Code(로그인) 설치</li>
+      <li>폴더의 <b>install.cmd</b> 더블클릭 → 이후엔 PC를 켜면 실행기가 자동으로 켜지고, 꺼져 있어도 위 [실행기 켜기]로 깨울 수 있어요</li>
+      <li>크롬이 "flex-auto-upload 열기" 또는 "로컬 네트워크 접근"을 물으면 <b>허용</b>(항상 허용 체크)</li>
+    </ol></details>
   </section>
 
   <div id="app" class="hidden">
@@ -129,9 +134,23 @@ function applyState(st) {
   if (job) $('tpl').value = job.templateKey;
 }
 async function refresh() {
-  try { applyState(await (await fetch(API + '/api/state')).json()); $('agent').classList.add('hidden'); $('app').classList.remove('hidden'); }
-  catch (e) { $('agent').classList.remove('hidden'); $('app').classList.add('hidden'); }
+  try { applyState(await (await fetch(API + '/api/state')).json()); $('agent').classList.add('hidden'); $('app').classList.remove('hidden'); return true; }
+  catch (e) { $('agent').classList.remove('hidden'); $('app').classList.add('hidden'); return false; }
 }
+// 꺼진 실행기 깨우기: install.cmd 가 등록한 전용 링크를 열고, 켜질 때까지 기다린다
+let waking = false;
+async function wake() {
+  if (waking) return; waking = true;
+  $('wakestat').textContent = '실행기를 켜는 중… (크롬이 열기를 물으면 허용)'; $('wakestat').className = 'status';
+  location.href = 'flex-auto-upload://start';
+  for (let i = 0; i < 15; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    if (await refresh()) { waking = false; return; }
+  }
+  $('wakestat').textContent = '켜지지 않았어요. install.cmd 를 실행했는지 확인해 주세요.'; $('wakestat').className = 'status bad';
+  waking = false;
+}
+$('wake').onclick = wake;
 $('brand').onchange = () => post('/api/settings', { lastBrand: $('brand').value });
 $('openChrome').onclick = async () => { spin($('openChrome'), '여는 중'); await post('/api/open-chrome'); unspin($('openChrome')); refresh(); };
 $('sync').onclick = async () => {
@@ -240,7 +259,9 @@ $('submit').onclick = () => {
   const amtField = t.fields.find(x => x.type === 'AMOUNT'), amt = amtField ? Number(f[amtField.name] || 0).toLocaleString() + '원' : '';
   if (confirm(`flex에 제출할까요? 결재자에게 알림이 갑니다.\n\n${t.title}\n${amt}\n첨부 ${job.files.length}개`)) upload('submit');
 };
-refresh(); setInterval(() => fetch(API + '/api/state').then(r => r.json()).then(st => { $('cdot').classList.toggle('on', st.chrome); $('ctext').textContent = st.chrome ? 'flex 크롬 연결됨' : 'flex 크롬 꺼짐'; }).catch(() => refresh()), 15000);
+// 페이지를 열 때 실행기가 꺼져 있으면 자동으로 한 번 깨운다(설치한 PC만 동작)
+refresh().then(ok => { if (!ok && !LOCAL) wake(); });
+setInterval(() => fetch(API + '/api/state').then(r => r.json()).then(st => { $('cdot').classList.toggle('on', st.chrome); $('ctext').textContent = st.chrome ? 'flex 크롬 연결됨' : 'flex 크롬 꺼짐'; }).catch(() => refresh()), 15000);
 </script>
 </body>
 </html>

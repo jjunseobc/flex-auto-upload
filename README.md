@@ -44,9 +44,13 @@ pip install -r requirements.txt
 ## 사용법
 
 0. 저장소를 **Code → Download ZIP** 으로 받아 압축 해제 (또는 `git clone`)
-1. `run.cmd` 더블클릭 → PC 실행기가 켜지고 **GitHub Pages 화면**이 열립니다
-   (처음이면 `config.json` 자동 생성·playwright 자동 설치. 크롬이 "로컬 네트워크 접근"을 물으면 **허용**.
-   인터넷 화면 대신 로컬 화면을 쓰려면 `run.cmd local` → `http://localhost:8812/`)
+1. **`install.cmd` 더블클릭 (1회)** — 관리자 권한 불필요, 현재 사용자에게만 등록
+   - PC에 로그인하면 실행기가 **창 없이 자동으로 켜집니다** (로그: `server.log`)
+   - 전용 링크 `flex-auto-upload://` 를 등록해서, 실행기가 꺼져 있어도 **사이트를 열면 자동으로 깨웁니다**
+     (처음엔 크롬이 "flex-auto-upload 열기"를 물어요 → **항상 허용** 체크 후 열기)
+   - 실행기는 이미 켜져 있으면 두 번 뜨지 않습니다. 제거: `install.cmd --uninstall`
+   - 이후엔 https://jjunseobc.github.io/flex-auto-upload/ 만 열면 됩니다
+     (크롬이 "로컬 네트워크 접근"을 물으면 **허용**. 설치 없이 한 번만 쓰려면 `run.cmd`, 로컬 화면은 `run.cmd local` → `http://localhost:8812/`)
 2. **[flex 크롬 열기]** → 열린 크롬 창에서 flex 에 **직접 로그인** (처음 1회, 이후 유지)
 3. **[flex 양식 불러오기]** → 내 flex 의 결재 양식이 `templates.json` 에 저장됩니다.
    기본으로 태그에 '비용'이 들어간 양식을 쓰며, **사용할 양식 고르기**에서 바꿀 수 있습니다
