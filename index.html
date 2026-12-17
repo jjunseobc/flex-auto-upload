@@ -57,7 +57,7 @@
     <details><summary>처음 쓰는 PC라면 (설치 1회)</summary>
     <ol style="margin:8px 0 0; padding-left:20px">
       <li><a href="https://github.com/jjunseobc/flex-auto-upload" target="_blank" rel="noopener">저장소</a>에서 <b>Code → Download ZIP</b> 후 압축 해제. Python·크롬·Claude Code(로그인) 설치</li>
-      <li>폴더의 <b>install.cmd</b> 더블클릭 → 이후엔 PC를 켜면 실행기가 자동으로 켜지고, 꺼져 있어도 위 [실행기 켜기]로 깨울 수 있어요</li>
+      <li>폴더의 <b>install.cmd</b> 더블클릭 → 이후엔 PC를 켜면 실행기가 자동으로 켜지고, 꺼져 있어도 위 [실행기 켜기]나 바탕화면 「flex 실행기 켜기」로 켤 수 있어요</li>
       <li>크롬이 "flex-auto-upload 열기" 또는 "로컬 네트워크 접근"을 물으면 <b>허용</b>(항상 허용 체크)</li>
     </ol></details>
   </section>
@@ -149,7 +149,7 @@ async function wake() {
     if (run !== wakeRun) return;          // 다시 눌렀으면 새 대기로 넘김
     if (await refresh()) return;
   }
-  $('wakestat').textContent = '켜지지 않았어요. 이 PC에서 install.cmd 를 실행했는지 확인해 주세요.'; $('wakestat').className = 'status bad';
+  $('wakestat').textContent = '크롬에서 켜지지 않았어요. 바탕화면의 「flex 실행기 켜기」를 더블클릭한 뒤 [다시 연결]을 눌러 주세요. (바로가기가 없으면 폴더의 install.cmd 를 한 번 실행)'; $('wakestat').className = 'status bad';
 }
 $('wake').onclick = wake;
 $('brand').onchange = () => post('/api/settings', { lastBrand: $('brand').value });

@@ -10,6 +10,11 @@
 import base64, json, os, re, subprocess, sys, threading, time
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+
+if sys.stdout is None:   # pythonw(창 없는 실행)면 처음부터 로그를 파일로 → 켜지다 죽어도 원인이 남음
+    sys.stdout = sys.stderr = open(Path(__file__).resolve().parent / "server.log", "a", encoding="utf-8", buffering=1)
+    print(f"[{datetime.now():%Y-%m-%d %H:%M}] 실행기 시작 시도 (pythonw)")
 
 import flexlib, flex_extract
 
@@ -149,10 +154,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     flexlib.JOBS.mkdir(exist_ok=True)
-    if sys.stdout is None:   # pythonw(창 없는 실행)면 로그를 파일로
-        log = open(flexlib.HERE / "server.log", "a", encoding="utf-8", buffering=1)
-        sys.stdout = sys.stderr = log
-    else:
+    if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     try:
         ThreadingHTTPServer.allow_reuse_address = False   # 윈도우에서 같은 포트 이중 실행 방지

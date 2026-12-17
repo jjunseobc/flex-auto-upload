@@ -46,8 +46,9 @@ pip install -r requirements.txt
 0. 저장소를 **Code → Download ZIP** 으로 받아 압축 해제 (또는 `git clone`)
 1. **`install.cmd` 더블클릭 (1회)** — 관리자 권한 불필요, 현재 사용자에게만 등록
    - PC에 로그인하면 실행기가 **창 없이 자동으로 켜집니다** (로그: `server.log`)
-   - 전용 링크 `flex-auto-upload://` 를 등록해서, 실행기가 꺼져 있어도 **사이트를 열면 자동으로 깨웁니다**
+   - 전용 링크 `flex-auto-upload://` 를 등록해서, 실행기가 꺼져 있으면 사이트의 **[실행기 켜기]** 버튼으로 깨웁니다
      (처음엔 크롬이 "flex-auto-upload 열기"를 물어요 → **항상 허용** 체크 후 열기)
+   - 바탕화면에 **「flex 실행기 켜기」** 바로가기를 만듭니다. 크롬에서 버튼이 안 먹으면 이걸 더블클릭하세요
    - 실행기는 이미 켜져 있으면 두 번 뜨지 않습니다. 제거: `install.cmd --uninstall`
    - 이후엔 https://jjunseobc.github.io/flex-auto-upload/ 만 열면 됩니다
      (크롬이 "로컬 네트워크 접근"을 물으면 **허용**. 설치 없이 한 번만 쓰려면 `run.cmd`, 로컬 화면은 `run.cmd local` → `http://localhost:8812/`)
